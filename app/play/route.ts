@@ -9,15 +9,25 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Fetch the M3U8 playlist
+    const targetUrl = new URL(src)
+    const origin = targetUrl.origin
+
+    // Fetch the M3U8 playlist with full browser-like headers
     const response = await fetch(src, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+        "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": src,
+        "Origin": origin,
+        "Range": "bytes=0-",
+        "Connection": "keep-alive",
       },
     })
 
     if (!response.ok) {
-      return new Response(`Failed to fetch: ${response.statusText}`, {
+      return new Response(`Failed to fetch: ${response.status} ${response.statusText}`, {
         status: response.status,
       })
     }
@@ -31,17 +41,18 @@ export async function GET(request: NextRequest) {
     const rewrittenLines = lines.map((line) => {
       line = line.trim()
 
-      // Skip comments and empty lines
       if (line.startsWith("#") || !line) {
         return line
       }
 
-      // Check if it's a URL
       if (line.startsWith("http://") || line.startsWith("https://")) {
-        // Absolute URL - proxy it
         return `${proxyBaseUrl}/proxy?url=${encodeURIComponent(line)}`
-      } else if (line.includes(".m3u8") || line.includes(".ts") || line.includes(".m4s") || line.includes(".mp4")) {
-        // Relative URL - resolve and proxy it
+      } else if (
+        line.includes(".m3u8") ||
+        line.includes(".ts") ||
+        line.includes(".m4s") ||
+        line.includes(".mp4")
+      ) {
         const absoluteUrl = new URL(line, baseUrl.href).href
         return `${proxyBaseUrl}/proxy?url=${encodeURIComponent(absoluteUrl)}`
       }
@@ -61,10 +72,11 @@ export async function GET(request: NextRequest) {
       },
     })
   } catch (error) {
-    console.error("[v0] Error proxying M3U8:", error)
-    return new Response(`Error: ${error instanceof Error ? error.message : "Unknown error"}`, {
-      status: 500,
-    })
+    console.error("Error proxying M3U8:", error)
+    return new Response(
+      `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+      { status: 500 }
+    )
   }
 }
 
